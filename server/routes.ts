@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./auth";
 import { insertVideoSchema, insertWorkoutSchema, insertWorkoutClipSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -15,17 +16,19 @@ function extractYouTubeId(url: string): string | null {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication
+  await setupAuth(app);
   // Video routes
-  app.get("/api/videos", async (req, res) => {
+  app.get("/api/videos", isAuthenticated, async (req: any, res) => {
     try {
-      const videos = await storage.getAllVideos();
+      const videos = await storage.getAllVideos(req.user.id);
       res.json(videos);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch videos" });
     }
   });
 
-  app.post("/api/videos", async (req, res) => {
+  app.post("/api/videos", isAuthenticated, async (req: any, res) => {
     try {
       const { url } = youtubeUrlSchema.parse(req.body);
       const youtubeId = extractYouTubeId(url);
@@ -34,8 +37,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid YouTube URL" });
       }
 
-      // Check if video already exists
-      const existing = await storage.getVideoByYoutubeId(youtubeId);
+      // Check if video already exists for this user
+      const existing = await storage.getVideoByYoutubeId(youtubeId, req.user.id);
       if (existing) {
         return res.status(409).json({ message: "Video already exists in library" });
       }
@@ -49,7 +52,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/maxresdefault.jpg`
       };
 
-      const video = await storage.createVideo(videoData);
+      const video = await storage.createVideo(videoData, req.user.id);
       res.status(201).json(video);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -59,9 +62,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/videos/:id", async (req, res) => {
+  app.delete("/api/videos/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const deleted = await storage.deleteVideo(req.params.id);
+      const deleted = await storage.deleteVideo(req.params.id, req.user.id);
       if (!deleted) {
         return res.status(404).json({ message: "Video not found" });
       }
@@ -72,18 +75,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Workout routes
-  app.get("/api/workouts", async (req, res) => {
+  app.get("/api/workouts", isAuthenticated, async (req: any, res) => {
     try {
-      const workouts = await storage.getAllWorkoutsWithClips();
+      const workouts = await storage.getAllWorkoutsWithClips(req.user.id);
       res.json(workouts);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch workouts" });
     }
   });
 
-  app.get("/api/workouts/:id", async (req, res) => {
+  app.get("/api/workouts/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const workout = await storage.getWorkoutWithClips(req.params.id);
+      const workout = await storage.getWorkoutWithClips(req.params.id, req.user.id);
       if (!workout) {
         return res.status(404).json({ message: "Workout not found" });
       }
@@ -93,10 +96,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/workouts", async (req, res) => {
+  app.post("/api/workouts", isAuthenticated, async (req: any, res) => {
     try {
       const workoutData = insertWorkoutSchema.parse(req.body);
-      const workout = await storage.createWorkout(workoutData);
+      const workout = await storage.createWorkout(workoutData, req.user.id);
       res.status(201).json(workout);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -106,10 +109,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/workouts/:id", async (req, res) => {
+  app.put("/api/workouts/:id", isAuthenticated, async (req: any, res) => {
     try {
       const workoutData = insertWorkoutSchema.partial().parse(req.body);
-      const workout = await storage.updateWorkout(req.params.id, workoutData);
+      const workout = await storage.updateWorkout(req.params.id, workoutData, req.user.id);
       if (!workout) {
         return res.status(404).json({ message: "Workout not found" });
       }
@@ -122,9 +125,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/workouts/:id", async (req, res) => {
+  app.delete("/api/workouts/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const deleted = await storage.deleteWorkout(req.params.id);
+      const deleted = await storage.deleteWorkout(req.params.id, req.user.id);
       if (!deleted) {
         return res.status(404).json({ message: "Workout not found" });
       }
@@ -135,22 +138,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Workout clip routes
-  app.get("/api/workouts/:workoutId/clips", async (req, res) => {
+  app.get("/api/workouts/:workoutId/clips", isAuthenticated, async (req: any, res) => {
     try {
-      const clips = await storage.getWorkoutClips(req.params.workoutId);
+      const clips = await storage.getWorkoutClips(req.params.workoutId, req.user.id);
       res.json(clips);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch workout clips" });
     }
   });
 
-  app.post("/api/workouts/:workoutId/clips", async (req, res) => {
+  app.post("/api/workouts/:workoutId/clips", isAuthenticated, async (req: any, res) => {
     try {
       const clipData = insertWorkoutClipSchema.parse({
         ...req.body,
         workoutId: req.params.workoutId
       });
-      const clip = await storage.createWorkoutClip(clipData);
+      const clip = await storage.createWorkoutClip(clipData, req.user.id);
       res.status(201).json(clip);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -160,9 +163,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/workout-clips/:id", async (req, res) => {
+  app.delete("/api/workout-clips/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const deleted = await storage.deleteWorkoutClip(req.params.id);
+      const deleted = await storage.deleteWorkoutClip(req.params.id, req.user.id);
       if (!deleted) {
         return res.status(404).json({ message: "Workout clip not found" });
       }
@@ -173,9 +176,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Stats route
-  app.get("/api/stats", async (req, res) => {
+  app.get("/api/stats", isAuthenticated, async (req: any, res) => {
     try {
-      const stats = await storage.getWorkoutStats();
+      const stats = await storage.getWorkoutStats(req.user.id);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch stats" });

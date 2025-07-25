@@ -18,6 +18,7 @@ Preferred communication style: Simple, everyday language.
 - **UI Framework**: Radix UI components with shadcn/ui styling system
 - **Styling**: Tailwind CSS with CSS variables for theming
 - **Form Handling**: React Hook Form with Zod validation
+- **Authentication**: Custom session-based authentication with PostgreSQL storage
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express.js
@@ -25,6 +26,8 @@ Preferred communication style: Simple, everyday language.
 - **API Pattern**: RESTful API with JSON responses
 - **Database ORM**: Drizzle ORM for type-safe database operations
 - **Database**: PostgreSQL (configured for Neon Database)
+- **Session Management**: Express sessions with PostgreSQL store
+- **Authentication**: Simple name-based authentication without OAuth complexity
 - **Development**: Hot reloading with tsx and Vite middleware integration
 
 ### Project Structure
@@ -35,9 +38,11 @@ Preferred communication style: Simple, everyday language.
 ## Key Components
 
 ### Data Models
-- **Videos**: YouTube video metadata (ID, title, channel, duration, thumbnail)
-- **Workouts**: Custom workout routines with metadata (name, description, category, difficulty)
+- **Users**: User accounts with basic profile information (ID, name, email, profile image)
+- **Videos**: YouTube video metadata (ID, title, channel, duration, thumbnail) - user-specific
+- **Workouts**: Custom workout routines with metadata (name, description, category, difficulty) - user-specific
 - **Workout Clips**: Time-segmented clips from videos that make up workouts
+- **Sessions**: User session storage for authentication persistence
 
 ### Frontend Components
 - **Layout**: Navigation header with routing between workouts and video library

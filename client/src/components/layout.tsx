@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
-import { Dumbbell, List, Video, Plus } from "lucide-react";
+import { Dumbbell, List, Video, Plus, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -9,6 +10,7 @@ interface LayoutProps {
 
 export default function Layout({ children, onCreateWorkout }: LayoutProps) {
   const [location] = useLocation();
+  const { user, logout, isLoggingOut } = useAuth();
 
   return (
     <div className="bg-gray-900 text-gray-50 font-sans min-h-screen">
@@ -44,6 +46,25 @@ export default function Layout({ children, onCreateWorkout }: LayoutProps) {
                 <Plus className="w-4 h-4 mr-2" />
                 New Workout
               </Button>
+              
+              {user && (
+                <div className="flex items-center space-x-4 ml-6 pl-6 border-l border-gray-600">
+                  <div className="flex items-center space-x-2 text-sm text-gray-300">
+                    <User className="h-4 w-4" />
+                    <span>{user.firstName}</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => logout()}
+                    disabled={isLoggingOut}
+                    className="text-gray-300 border-gray-600 hover:bg-gray-700"
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    {isLoggingOut ? "..." : "Logout"}
+                  </Button>
+                </div>
+              )}
             </nav>
           </div>
         </div>

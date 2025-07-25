@@ -1,4 +1,6 @@
-import { type Video, type InsertVideo, type Workout, type InsertWorkout, type WorkoutClip, type InsertWorkoutClip, type WorkoutWithClips } from "@shared/schema";
+import { type Video, type InsertVideo, type Workout, type InsertWorkout, type WorkoutClip, type InsertWorkoutClip, type WorkoutWithClips, videos, workouts, workoutClips } from "@shared/schema";
+import { db } from "./db";
+import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -34,48 +36,43 @@ export interface IStorage {
   }>;
 }
 
-export class MemStorage implements IStorage {
-  private videos: Map<string, Video>;
-  private workouts: Map<string, Workout>;
-  private workoutClips: Map<string, WorkoutClip>;
-
-  constructor() {
-    this.videos = new Map();
-    this.workouts = new Map();
-    this.workoutClips = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   // Video operations
   async getVideo(id: string): Promise<Video | undefined> {
-    return this.videos.get(id);
+    const [video] = await db.select().from(videos).where(eq(videos.id, id));
+    return video || undefined;
   }
 
   async getVideoByYoutubeId(youtubeId: string): Promise<Video | undefined> {
-    return Array.from(this.videos.values()).find(video => video.youtubeId === youtubeId);
+    const [video] = await db.select().from(videos).where(eq(videos.youtubeId, youtubeId));
+    return video || undefined;
   }
 
   async getAllVideos(): Promise<Video[]> {
-    return Array.from(this.videos.values());
+    return await db.select().from(videos);
   }
 
   async createVideo(insertVideo: InsertVideo): Promise<Video> {
-    const id = randomUUID();
-    const video: Video = { ...insertVideo, id };
-    this.videos.set(id, video);
+    const [video] = await db
+      .insert(videos)
+      .values(insertVideo)
+      .returning();
     return video;
   }
 
   async deleteVideo(id: string): Promise<boolean> {
-    return this.videos.delete(id);
+    const result = await db.delete(videos).where(eq(videos.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
   }
 
   // Workout operations
   async getWorkout(id: string): Promise<Workout | undefined> {
-    return this.workouts.get(id);
+    const [workout] = await db.select().from(workouts).where(eq(workouts.id, id));
+    return workout || undefined;
   }
 
   async getWorkoutWithClips(id: string): Promise<WorkoutWithClips | undefined> {
-    const workout = this.workouts.get(id);
+    const workout = await this.getWorkout(id);
     if (!workout) return undefined;
 
     const clips = await this.getWorkoutClips(id);
@@ -83,14 +80,14 @@ export class MemStorage implements IStorage {
   }
 
   async getAllWorkouts(): Promise<Workout[]> {
-    return Array.from(this.workouts.values());
+    return await db.select().from(workouts);
   }
 
   async getAllWorkoutsWithClips(): Promise<WorkoutWithClips[]> {
-    const workouts = Array.from(this.workouts.values());
+    const allWorkouts = await db.select().from(workouts);
     const workoutsWithClips: WorkoutWithClips[] = [];
 
-    for (const workout of workouts) {
+    for (const workout of allWorkouts) {
       const clips = await this.getWorkoutClips(workout.id);
       workoutsWithClips.push({ ...workout, clips });
     }
@@ -99,47 +96,53 @@ export class MemStorage implements IStorage {
   }
 
   async createWorkout(insertWorkout: InsertWorkout): Promise<Workout> {
-    const id = randomUUID();
-    const workout: Workout = { ...insertWorkout, id, totalDuration: 0 };
-    this.workouts.set(id, workout);
+    const [workout] = await db
+      .insert(workouts)
+      .values({ ...insertWorkout, totalDuration: 0 })
+      .returning();
     return workout;
   }
 
   async updateWorkout(id: string, workoutUpdate: Partial<Workout>): Promise<Workout | undefined> {
-    const workout = this.workouts.get(id);
-    if (!workout) return undefined;
-
-    const updatedWorkout = { ...workout, ...workoutUpdate };
-    this.workouts.set(id, updatedWorkout);
-    return updatedWorkout;
+    const [workout] = await db
+      .update(workouts)
+      .set(workoutUpdate)
+      .where(eq(workouts.id, id))
+      .returning();
+    return workout || undefined;
   }
 
   async deleteWorkout(id: string): Promise<boolean> {
     await this.deleteWorkoutClips(id);
-    return this.workouts.delete(id);
+    const result = await db.delete(workouts).where(eq(workouts.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
   }
 
   // Workout clip operations
   async getWorkoutClips(workoutId: string): Promise<(WorkoutClip & { video: Video })[]> {
-    const clips = Array.from(this.workoutClips.values())
-      .filter(clip => clip.workoutId === workoutId)
-      .sort((a, b) => a.order - b.order);
+    const result = await db
+      .select({
+        id: workoutClips.id,
+        workoutId: workoutClips.workoutId,
+        videoId: workoutClips.videoId,
+        startTime: workoutClips.startTime,
+        endTime: workoutClips.endTime,
+        order: workoutClips.order,
+        video: videos,
+      })
+      .from(workoutClips)
+      .innerJoin(videos, eq(workoutClips.videoId, videos.id))
+      .where(eq(workoutClips.workoutId, workoutId))
+      .orderBy(workoutClips.order);
 
-    const clipsWithVideos: (WorkoutClip & { video: Video })[] = [];
-    for (const clip of clips) {
-      const video = this.videos.get(clip.videoId);
-      if (video) {
-        clipsWithVideos.push({ ...clip, video });
-      }
-    }
-
-    return clipsWithVideos;
+    return result;
   }
 
   async createWorkoutClip(insertClip: InsertWorkoutClip): Promise<WorkoutClip> {
-    const id = randomUUID();
-    const clip: WorkoutClip = { ...insertClip, id };
-    this.workoutClips.set(id, clip);
+    const [clip] = await db
+      .insert(workoutClips)
+      .values(insertClip)
+      .returning();
 
     // Update workout total duration
     await this.updateWorkoutDuration(insertClip.workoutId);
@@ -148,35 +151,34 @@ export class MemStorage implements IStorage {
   }
 
   async updateWorkoutClip(id: string, clipUpdate: Partial<WorkoutClip>): Promise<WorkoutClip | undefined> {
-    const clip = this.workoutClips.get(id);
-    if (!clip) return undefined;
+    const [clip] = await db
+      .update(workoutClips)
+      .set(clipUpdate)
+      .where(eq(workoutClips.id, id))
+      .returning();
 
-    const updatedClip = { ...clip, ...clipUpdate };
-    this.workoutClips.set(id, updatedClip);
+    if (clip) {
+      await this.updateWorkoutDuration(clip.workoutId);
+    }
 
-    // Update workout total duration
-    await this.updateWorkoutDuration(clip.workoutId);
-
-    return updatedClip;
+    return clip || undefined;
   }
 
   async deleteWorkoutClip(id: string): Promise<boolean> {
-    const clip = this.workoutClips.get(id);
+    const [clip] = await db.select().from(workoutClips).where(eq(workoutClips.id, id));
     if (!clip) return false;
 
-    const deleted = this.workoutClips.delete(id);
-    if (deleted) {
+    const result = await db.delete(workoutClips).where(eq(workoutClips.id, id));
+    if (result.rowCount && result.rowCount > 0) {
       await this.updateWorkoutDuration(clip.workoutId);
+      return true;
     }
-    return deleted;
+    return false;
   }
 
   async deleteWorkoutClips(workoutId: string): Promise<boolean> {
-    const clips = Array.from(this.workoutClips.values()).filter(clip => clip.workoutId === workoutId);
-    for (const clip of clips) {
-      this.workoutClips.delete(clip.id);
-    }
-    return true;
+    const result = await db.delete(workoutClips).where(eq(workoutClips.workoutId, workoutId));
+    return result.rowCount ? result.rowCount >= 0 : true;
   }
 
   private async updateWorkoutDuration(workoutId: string): Promise<void> {
@@ -191,20 +193,24 @@ export class MemStorage implements IStorage {
     totalClips: number;
     lastActivity: string;
   }> {
-    const workouts = Array.from(this.workouts.values());
-    const totalDurationSeconds = workouts.reduce((sum, workout) => sum + (workout.totalDuration || 0), 0);
+    const allWorkouts = await db.select().from(workouts);
+    const totalDurationSeconds = allWorkouts.reduce((sum, workout) => sum + (workout.totalDuration || 0), 0);
     
     const hours = Math.floor(totalDurationSeconds / 3600);
     const minutes = Math.floor((totalDurationSeconds % 3600) / 60);
     const totalDuration = `${hours}h ${minutes}m`;
 
+    const [{ count: clipCount }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(workoutClips);
+
     return {
-      totalWorkouts: workouts.length,
+      totalWorkouts: allWorkouts.length,
       totalDuration,
-      totalClips: this.workoutClips.size,
-      lastActivity: workouts.length > 0 ? "2 days ago" : "Never"
+      totalClips: Number(clipCount),
+      lastActivity: allWorkouts.length > 0 ? "2 days ago" : "Never"
     };
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

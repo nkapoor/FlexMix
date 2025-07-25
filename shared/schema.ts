@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, relations } from "drizzle-orm";
 import { pgTable, text, varchar, integer, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -55,3 +55,23 @@ export type InsertWorkoutClip = z.infer<typeof insertWorkoutClipSchema>;
 export type WorkoutWithClips = Workout & {
   clips: (WorkoutClip & { video: Video })[];
 };
+
+// Relations
+export const videosRelations = relations(videos, ({ many }) => ({
+  workoutClips: many(workoutClips),
+}));
+
+export const workoutsRelations = relations(workouts, ({ many }) => ({
+  clips: many(workoutClips),
+}));
+
+export const workoutClipsRelations = relations(workoutClips, ({ one }) => ({
+  workout: one(workouts, {
+    fields: [workoutClips.workoutId],
+    references: [workouts.id],
+  }),
+  video: one(videos, {
+    fields: [workoutClips.videoId],
+    references: [videos.id],
+  }),
+}));

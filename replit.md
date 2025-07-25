@@ -47,7 +47,8 @@ Preferred communication style: Simple, everyday language.
 - **Modals**: Create workout modal and add video modal with form validation
 
 ### Backend Services
-- **Storage Layer**: Abstracted storage interface with in-memory implementation
+- **Storage Layer**: Abstracted storage interface with PostgreSQL database implementation
+- **Database**: PostgreSQL with Drizzle ORM for persistent data storage
 - **Route Handlers**: RESTful endpoints for videos, workouts, and workout clips
 - **YouTube Integration**: URL parsing and video ID extraction utilities
 

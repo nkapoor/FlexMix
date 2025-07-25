@@ -51,7 +51,7 @@ export default function Layout({ children, onCreateWorkout }: LayoutProps) {
                 <div className="flex items-center space-x-4 ml-6 pl-6 border-l border-gray-600">
                   <div className="flex items-center space-x-2 text-sm text-gray-300">
                     <User className="h-4 w-4" />
-                    <span>{user.firstName}</span>
+                    <span>{(user as any).firstName || 'User'}</span>
                   </div>
                   <Button
                     variant="outline"

@@ -10,6 +10,7 @@ import Layout from "@/components/layout";
 import Dashboard from "@/pages/dashboard";
 import Library from "@/pages/library";
 import Login from "@/pages/login";
+import Register from "@/pages/register";
 import WorkoutPlayer from "@/components/workout-player";
 import CreateWorkoutModal from "@/components/create-workout-modal";
 import AddVideoModal from "@/components/add-video-modal";
@@ -42,7 +43,12 @@ function Router() {
   }
 
   if (!isAuthenticated) {
-    return <Login />;
+    return (
+      <Switch>
+        <Route path="/register" component={Register} />
+        <Route component={Login} />
+      </Switch>
+    );
   }
 
   return (

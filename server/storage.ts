@@ -5,7 +5,10 @@ import { eq, sql, and } from "drizzle-orm";
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: Omit<typeof users.$inferInsert, 'id' | 'createdAt' | 'updatedAt'>): Promise<User>;
   upsertUser(user: UpsertUser): Promise<User>;
+  upsertUserByGoogle(user: { googleId: string; email: string; firstName: string | null; lastName: string | null; profileImageUrl: string | null }): Promise<User>;
 
   // Video operations
   getVideo(id: string, userId: string): Promise<Video | undefined>;
@@ -46,12 +49,51 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(userData: Omit<typeof users.$inferInsert, 'id' | 'createdAt' | 'updatedAt'>): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .returning();
+    return user;
+  }
+
   async upsertUser(userData: UpsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
       .values(userData)
       .onConflictDoUpdate({
         target: users.id,
+        set: {
+          email: userData.email,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          profileImageUrl: userData.profileImageUrl,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async upsertUserByGoogle(userData: { googleId: string; email: string; firstName: string | null; lastName: string | null; profileImageUrl: string | null }): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values({
+        googleId: userData.googleId,
+        email: userData.email,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        profileImageUrl: userData.profileImageUrl,
+        passwordHash: null,
+        emailVerified: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: users.googleId,
         set: {
           email: userData.email,
           firstName: userData.firstName,

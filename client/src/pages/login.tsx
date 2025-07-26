@@ -1,105 +1,135 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell } from "lucide-react";
+import { Dumbbell, Eye, EyeOff } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
+import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [googleAvailable, setGoogleAvailable] = useState(false);
-  const { login, isLoggingIn } = useAuth();
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const { toast } = useToast();
 
-  useEffect(() => {
-    // Check if Google OAuth is available
-    fetch("/api/auth/google/available")
-      .then(res => res.json())
-      .then(data => setGoogleAvailable(data.available))
-      .catch(() => setGoogleAvailable(false));
-  }, []);
-
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim()) {
-      login({ name: name.trim(), email: email.trim() || undefined });
+    if (!email.trim() || !password.trim()) return;
+
+    setIsLoggingIn(true);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+        credentials: "include",
+      });
+
+      if (response.ok) {
+        window.location.href = "/";
+      } else {
+        const error = await response.json();
+        toast({
+          title: "Login Failed",
+          description: error.message || "Invalid credentials",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Login Failed",
+        description: "Network error. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="p-3 bg-blue-100 dark:bg-blue-900 rounded-full">
-              <Dumbbell className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-            </div>
+          <div className="mx-auto mb-4 w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center">
+            <Dumbbell className="h-6 w-6 text-white" />
           </div>
-          <CardTitle className="text-2xl">Welcome to WorkoutCurator</CardTitle>
+          <CardTitle className="text-2xl">Welcome Back</CardTitle>
           <CardDescription>
-            Create custom workout routines from YouTube videos
+            Sign in to your WorkoutCurator account
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {googleAvailable && (
-            <>
-              <Button 
-                onClick={() => window.location.href = '/api/auth/google'}
-                className="w-full mb-4 bg-red-600 hover:bg-red-700"
-              >
-                <FaGoogle className="mr-2" />
-                Continue with Google
-              </Button>
-              
-              <div className="relative mb-4">
-                <Separator />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="bg-background px-2 text-xs text-muted-foreground">
-                    or
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
+          <Button 
+            onClick={() => window.location.href = '/api/auth/google'}
+            className="w-full mb-4 bg-red-600 hover:bg-red-700"
+          >
+            <FaGoogle className="mr-2" />
+            Continue with Google
+          </Button>
+          
+          <div className="relative mb-4">
+            <Separator />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="bg-background px-2 text-xs text-muted-foreground">
+                or
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <Label htmlFor="name">Your Name</Label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Enter your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label htmlFor="email">Email (optional)</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 placeholder="your@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                required
                 className="mt-1"
               />
             </div>
+            
+            <div>
+              <Label htmlFor="password">Password</Label>
+              <div className="relative mt-1">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={!name.trim() || isLoggingIn}
-              variant={googleAvailable ? "outline" : "default"}
+              disabled={!email.trim() || !password.trim() || isLoggingIn}
             >
-              {isLoggingIn ? "Starting..." : googleAvailable ? "Continue with Name" : "Start Using WorkoutCurator"}
+              {isLoggingIn ? "Signing In..." : "Sign In"}
             </Button>
           </form>
-          <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-4">
-            {googleAvailable ? "Choose your preferred login method. " : ""}Your workouts are saved to your account.
+          
+          <p className="text-sm text-center mt-4 text-gray-600 dark:text-gray-400">
+            Don't have an account?{" "}
+            <Link href="/register" className="text-blue-600 hover:underline">
+              Create one
+            </Link>
           </p>
         </CardContent>
       </Card>

@@ -1,3 +1,5 @@
+import passport from "passport";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
@@ -28,8 +30,61 @@ export function getSession() {
 
 export async function setupAuth(app: Express) {
   app.use(getSession());
+  app.use(passport.initialize());
+  app.use(passport.session());
 
-  // Simple demo authentication - creates a user session
+  // Setup Google OAuth if credentials are available
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    passport.use(
+      new GoogleStrategy(
+        {
+          clientID: process.env.GOOGLE_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          callbackURL: "/api/auth/google/callback",
+        },
+        async (accessToken, refreshToken, profile, done) => {
+          try {
+            const user = await storage.upsertUser({
+              id: profile.id,
+              email: profile.emails?.[0]?.value || null,
+              firstName: profile.name?.givenName || null,
+              lastName: profile.name?.familyName || null,
+              profileImageUrl: profile.photos?.[0]?.value || null,
+            });
+            return done(null, user);
+          } catch (error) {
+            return done(error, null);
+          }
+        }
+      )
+    );
+
+    passport.serializeUser((user: any, done) => {
+      done(null, user.id);
+    });
+
+    passport.deserializeUser(async (id: string, done) => {
+      try {
+        const user = await storage.getUser(id);
+        done(null, user);
+      } catch (error) {
+        done(error, null);
+      }
+    });
+
+    // Google OAuth routes
+    app.get("/api/auth/google", passport.authenticate("google", { scope: ["profile", "email"] }));
+
+    app.get(
+      "/api/auth/google/callback",
+      passport.authenticate("google", { failureRedirect: "/" }),
+      (req, res) => {
+        res.redirect("/");
+      }
+    );
+  }
+
+  // Simple name-based authentication fallback
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { name, email } = req.body;
@@ -51,6 +106,13 @@ export async function setupAuth(app: Express) {
       console.error("Login error:", error);
       res.status(500).json({ message: "Login failed" });
     }
+  });
+
+  // Check if Google OAuth is available
+  app.get("/api/auth/google/available", (req, res) => {
+    res.json({ 
+      available: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) 
+    });
   });
 
   // Get current user

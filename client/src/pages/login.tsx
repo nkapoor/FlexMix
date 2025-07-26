@@ -1,15 +1,26 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { Dumbbell } from "lucide-react";
+import { FaGoogle } from "react-icons/fa";
 
 export default function Login() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [googleAvailable, setGoogleAvailable] = useState(false);
   const { login, isLoggingIn } = useAuth();
+
+  useEffect(() => {
+    // Check if Google OAuth is available
+    fetch("/api/auth/google/available")
+      .then(res => res.json())
+      .then(data => setGoogleAvailable(data.available))
+      .catch(() => setGoogleAvailable(false));
+  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +44,27 @@ export default function Login() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {googleAvailable && (
+            <>
+              <Button 
+                onClick={() => window.location.href = '/api/auth/google'}
+                className="w-full mb-4 bg-red-600 hover:bg-red-700"
+              >
+                <FaGoogle className="mr-2" />
+                Continue with Google
+              </Button>
+              
+              <div className="relative mb-4">
+                <Separator />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="bg-background px-2 text-xs text-muted-foreground">
+                    or
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <Label htmlFor="name">Your Name</Label>
@@ -61,12 +93,13 @@ export default function Login() {
               type="submit" 
               className="w-full" 
               disabled={!name.trim() || isLoggingIn}
+              variant={googleAvailable ? "outline" : "default"}
             >
-              {isLoggingIn ? "Starting..." : "Start Using WorkoutCurator"}
+              {isLoggingIn ? "Starting..." : googleAvailable ? "Continue with Name" : "Start Using WorkoutCurator"}
             </Button>
           </form>
           <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-4">
-            No password required. Your workouts are saved to your account.
+            {googleAvailable ? "Choose your preferred login method. " : ""}Your workouts are saved to your account.
           </p>
         </CardContent>
       </Card>

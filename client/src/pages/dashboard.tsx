@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList, Clock, PlayCircle, History, Search, Dumbbell, Leaf, Flame, MoreVertical, Play } from "lucide-react";
+import { ClipboardList, Clock, PlayCircle, History, Search, Dumbbell, Leaf, Flame, MoreVertical, Play, Edit3, Trash2 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDuration } from "@/lib/time-utils";
 import type { WorkoutWithClips } from "@shared/schema";
 
 interface DashboardProps {
   onStartWorkout: (workoutId: string) => void;
+  onEditWorkout: (workoutId: string) => void;
 }
 
 const getCategoryIcon = (category: string) => {
@@ -40,7 +42,7 @@ const getCategoryColor = (category: string) => {
   }
 };
 
-export default function Dashboard({ onStartWorkout }: DashboardProps) {
+export default function Dashboard({ onStartWorkout, onEditWorkout }: DashboardProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -48,7 +50,12 @@ export default function Dashboard({ onStartWorkout }: DashboardProps) {
     queryKey: ["/api/workouts"],
   });
 
-  const { data: stats } = useQuery({
+  const { data: stats } = useQuery<{
+    totalWorkouts: number;
+    totalDuration: string;
+    totalClips: number;
+    lastActivity: string;
+  }>({
     queryKey: ["/api/stats"],
   });
 
@@ -201,9 +208,33 @@ export default function Dashboard({ onStartWorkout }: DashboardProps) {
                       <Play className="w-4 h-4 mr-2" />
                       Start
                     </Button>
-                    <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white">
-                      <MoreVertical className="w-4 h-4" />
-                    </Button>
+                    
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="bg-gray-800 border-gray-600">
+                        <DropdownMenuItem 
+                          onClick={() => onEditWorkout(workout.id)}
+                          className="text-gray-300 hover:text-white hover:bg-gray-700 cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4 mr-2" />
+                          Edit Workout
+                        </DropdownMenuItem>
+                        <DropdownMenuItem 
+                          onClick={() => {
+                            // TODO: Add delete functionality
+                            console.log("Delete workout:", workout.id);
+                          }}
+                          className="text-red-400 hover:text-red-300 hover:bg-gray-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Delete Workout
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               </div>

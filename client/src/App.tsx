@@ -3,7 +3,7 @@ import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+// import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 
 import Layout from "@/components/layout";
@@ -14,17 +14,23 @@ import Register from "@/pages/register";
 import WorkoutPlayer from "@/components/workout-player";
 import CreateWorkoutModal from "@/components/create-workout-modal";
 import AddVideoModal from "@/components/add-video-modal";
+import EditWorkoutModal from "@/components/edit-workout-modal";
 import NotFound from "@/pages/not-found";
 import { Dumbbell } from "lucide-react";
 
 function Router() {
   const [showCreateWorkout, setShowCreateWorkout] = useState(false);
   const [showAddVideo, setShowAddVideo] = useState(false);
+  const [editWorkoutId, setEditWorkoutId] = useState<string | null>(null);
   const [playerWorkoutId, setPlayerWorkoutId] = useState<string | null>(null);
   const { isAuthenticated, isLoading } = useAuth();
 
   const handleStartWorkout = (workoutId: string) => {
     setPlayerWorkoutId(workoutId);
+  };
+
+  const handleEditWorkout = (workoutId: string) => {
+    setEditWorkoutId(workoutId);
   };
 
   const handleClosePlayer = () => {
@@ -55,7 +61,7 @@ function Router() {
     <Layout onCreateWorkout={() => setShowCreateWorkout(true)}>
       <Switch>
         <Route path="/">
-          <Dashboard onStartWorkout={handleStartWorkout} />
+          <Dashboard onStartWorkout={handleStartWorkout} onEditWorkout={handleEditWorkout} />
         </Route>
         <Route path="/library">
           <Library onAddVideo={() => setShowAddVideo(true)} />
@@ -78,6 +84,12 @@ function Router() {
         open={showAddVideo}
         onOpenChange={setShowAddVideo}
       />
+
+      <EditWorkoutModal
+        workoutId={editWorkoutId}
+        open={editWorkoutId !== null}
+        onOpenChange={(open) => !open && setEditWorkoutId(null)}
+      />
     </Layout>
   );
 }
@@ -85,10 +97,8 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <Router />
+      <Toaster />
     </QueryClientProvider>
   );
 }

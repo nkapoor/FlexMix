@@ -107,14 +107,26 @@ export default function Library({ onAddVideo }: LibraryProps) {
                     target.src = `https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`;
                   }}
                 />
+                {video.isShorts && (
+                  <div className="absolute top-2 right-2">
+                    <div className="bg-red-600 text-white px-2 py-1 rounded text-xs font-semibold">
+                      SHORTS
+                    </div>
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-black bg-opacity-40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => window.open(`https://youtube.com/watch?v=${video.youtubeId}`, '_blank')}
+                    onClick={() => {
+                      const url = video.isShorts 
+                        ? `https://youtube.com/shorts/${video.youtubeId}`
+                        : `https://youtube.com/watch?v=${video.youtubeId}`;
+                      window.open(url, '_blank');
+                    }}
                     className="text-white hover:text-gray-300"
                   >
-                    <Video className="w-6 h-6" />
+                    {video.isShorts ? <Play className="w-6 h-6" /> : <Video className="w-6 h-6" />}
                   </Button>
                 </div>
               </div>

@@ -132,12 +132,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/workouts/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const workoutData = insertWorkoutSchema.partial().parse(req.body);
+      const { clips, ...workoutData } = req.body;
+      
+      // Update workout basic info
       const workout = await storage.updateWorkout(req.params.id, workoutData, req.user.id);
       if (!workout) {
         return res.status(404).json({ message: "Workout not found" });
       }
-      res.json(workout);
+
+      // Update clips if provided
+      if (clips && Array.isArray(clips)) {
+        await storage.updateWorkoutClips(req.params.id, clips, req.user.id);
+      }
+
+      // Get updated workout with clips
+      const updatedWorkout = await storage.getWorkoutWithClips(req.params.id, req.user.id);
+      res.json(updatedWorkout);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid workout data" });

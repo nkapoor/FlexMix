@@ -181,6 +181,37 @@ export class DatabaseStorage implements IStorage {
     return workout || undefined;
   }
 
+  async updateWorkoutClips(workoutId: string, clips: Array<{ videoId: string; startTime: number; endTime: number; order: number }>, userId: string): Promise<void> {
+    // First verify the workout belongs to the user
+    const workout = await this.getWorkout(workoutId, userId);
+    if (!workout) {
+      throw new Error("Workout not found");
+    }
+
+    // Delete existing clips
+    await db.delete(workoutClips).where(eq(workoutClips.workoutId, workoutId));
+
+    // Insert new clips
+    if (clips.length > 0) {
+      await db.insert(workoutClips).values(
+        clips.map(clip => ({
+          workoutId,
+          videoId: clip.videoId,
+          startTime: clip.startTime,
+          endTime: clip.endTime,
+          order: clip.order,
+        }))
+      );
+
+      // Calculate and update total duration
+      const totalDuration = clips.reduce((sum, clip) => sum + (clip.endTime - clip.startTime), 0);
+      await db
+        .update(workouts)
+        .set({ totalDuration })
+        .where(eq(workouts.id, workoutId));
+    }
+  }
+
   async deleteWorkout(id: string, userId: string): Promise<boolean> {
     await this.deleteWorkoutClips(id, userId);
     const result = await db.delete(workouts).where(and(eq(workouts.id, id), eq(workouts.userId, userId)));

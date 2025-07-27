@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, json, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, json, timestamp, index, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -36,6 +36,7 @@ export const videos = pgTable("videos", {
   channel: text("channel").notNull(),
   duration: integer("duration").notNull(), // in seconds
   thumbnailUrl: text("thumbnail_url"),
+  isShorts: boolean("is_shorts").default(false), // YouTube Shorts flag
 });
 
 export const workouts = pgTable("workouts", {

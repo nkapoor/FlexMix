@@ -10,9 +10,26 @@ const youtubeUrlSchema = z.object({
 });
 
 function extractYouTubeId(url: string): string | null {
-  const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
-  const match = url.match(regex);
-  return match ? match[1] : null;
+  // Support regular YouTube videos, YouTube Shorts, and mobile URLs
+  const patterns = [
+    // Regular YouTube URLs
+    /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/,
+    // YouTube Shorts URLs
+    /youtube\.com\/shorts\/([^"&?\/\s]{11})/,
+    // Mobile YouTube URLs
+    /m\.youtube\.com\/watch\?v=([^"&?\/\s]{11})/,
+    // YouTube Music URLs
+    /music\.youtube\.com\/watch\?v=([^"&?\/\s]{11})/
+  ];
+  
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match) {
+      return match[1];
+    }
+  }
+  
+  return null;
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -43,13 +60,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(409).json({ message: "Video already exists in library" });
       }
 
+      // Detect if this is a YouTube Shorts video
+      const isShorts = url.includes('/shorts/');
+      
       // For now, create with basic info - in real app would fetch from YouTube API
       const videoData = {
         youtubeId,
-        title: `Video ${youtubeId}`,
+        title: isShorts ? `Shorts ${youtubeId}` : `Video ${youtubeId}`,
         channel: "Unknown Channel",
-        duration: 600, // 10 minutes default
-        thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/maxresdefault.jpg`
+        duration: isShorts ? 60 : 600, // Shorts are typically 60 seconds, regular videos 10 minutes default
+        thumbnailUrl: `https://img.youtube.com/vi/${youtubeId}/maxresdefault.jpg`,
+        isShorts
       };
 
       const video = await storage.createVideo(videoData, req.user.id);

@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const addVideoSchema = z.object({
   url: z.string().url("Please enter a valid URL").refine(isValidYouTubeUrl, {
-    message: "Please enter a valid YouTube URL",
+    message: "Please enter a valid YouTube URL or YouTube Shorts URL",
   }),
 });
 
@@ -71,6 +71,7 @@ export default function AddVideoModal({ open, onOpenChange }: AddVideoModalProps
       <DialogContent className="max-w-lg bg-gray-800 border-gray-700">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold text-white">Add Video to Library</DialogTitle>
+          <p className="text-sm text-gray-400">Supports YouTube videos and YouTube Shorts</p>
         </DialogHeader>
 
         <Form {...form}>
@@ -85,7 +86,7 @@ export default function AddVideoModal({ open, onOpenChange }: AddVideoModalProps
                     <Input
                       {...field}
                       className="bg-gray-700 border-gray-600 text-white"
-                      placeholder="https://www.youtube.com/watch?v=..."
+                      placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/shorts/..."
                     />
                   </FormControl>
                   <FormMessage />
